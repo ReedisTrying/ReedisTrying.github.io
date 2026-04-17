@@ -1,0 +1,1331 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Spiking Manifesto — 用查表法重塑脉冲神经网络与AI</title>
+
+<!-- === FONTS: Clash Display + Satoshi from Fontshare === -->
+<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=clash-display@200;300;400;500;600;700&f[]=satoshi@300;400;500;700&display=swap" />
+
+<style>
+/* ===========================================
+   CSS CUSTOM PROPERTIES (NEON CYBER THEME)
+   Change these to change the whole look
+   =========================================== */
+:root {
+    /* Colors — Neon Cyber palette */
+    --bg-primary: #0a0f1c;
+    --bg-secondary: #0f1629;
+    --bg-card: rgba(15, 22, 41, 0.85);
+    --text-primary: #e8ecf4;
+    --text-secondary: #7dd3fc;
+    --text-muted: rgba(255,255,255,0.4);
+    --accent-cyan: #00ffcc;
+    --accent-magenta: #ff00aa;
+    --accent-blue: #3b82f6;
+    --accent-glow: rgba(0, 255, 204, 0.3);
+    --magenta-glow: rgba(255, 0, 170, 0.2);
+
+    /* Typography — MUST use clamp() — enlarged for readability */
+    --font-display: 'Clash Display', sans-serif;
+    --font-body: 'Satoshi', sans-serif;
+    --title-size: clamp(2rem, 6vw, 5rem);
+    --h2-size: clamp(1.5rem, 4.5vw, 3.2rem);
+    --h3-size: clamp(1.15rem, 3vw, 2rem);
+    --body-size: clamp(0.85rem, 1.8vw, 1.35rem);
+    --small-size: clamp(0.7rem, 1.2vw, 1rem);
+    --subtitle-size: clamp(0.9rem, 2.2vw, 1.5rem);
+
+    /* Spacing — MUST use clamp() — more generous padding */
+    --slide-padding: clamp(1.5rem, 5vw, 5rem);
+    --content-gap: clamp(0.6rem, 2.5vw, 2.5rem);
+    --element-gap: clamp(0.3rem, 1.2vw, 1.2rem);
+
+    /* Animation */
+    --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+    --duration-normal: 0.6s;
+}
+
+/* ===========================================
+   BASE STYLES
+   =========================================== */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+/* ===========================================
+   VIEWPORT FITTING: MANDATORY BASE STYLES
+   =========================================== */
+html, body {
+    height: 100%;
+    overflow-x: hidden;
+}
+html {
+    scroll-snap-type: y mandatory;
+    scroll-behavior: smooth;
+}
+.slide {
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+    scroll-snap-align: start;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+}
+.slide-content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    padding-top: clamp(3rem, 8vh, 7rem);
+    max-height: 100%;
+    overflow: hidden;
+    padding-left: var(--slide-padding);
+    padding-right: var(--slide-padding);
+    padding-bottom: var(--slide-padding);
+}
+.card, .container, .content-box {
+    max-width: min(90vw, 1000px);
+    max-height: min(80vh, 700px);
+}
+.feature-list, .bullet-list {
+    gap: clamp(0.4rem, 1vh, 1rem);
+}
+.feature-list li, .bullet-list li {
+    font-size: var(--body-size);
+    line-height: 1.4;
+}
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+    gap: clamp(0.5rem, 1.5vw, 1rem);
+}
+img, .image-container {
+    max-width: 100%;
+    max-height: min(50vh, 400px);
+    object-fit: contain;
+}
+
+/* Short viewports (< 700px height) */
+@media (max-height: 700px) {
+    :root {
+        --slide-padding: clamp(1rem, 3vw, 2.5rem);
+        --content-gap: clamp(0.4rem, 1.5vw, 1.2rem);
+        --title-size: clamp(1.5rem, 5vw, 3rem);
+        --h2-size: clamp(1.2rem, 3.5vw, 2rem);
+    }
+}
+@media (max-height: 600px) {
+    :root {
+        --slide-padding: clamp(0.5rem, 2.5vw, 1.5rem);
+        --content-gap: clamp(0.3rem, 1vw, 0.75rem);
+        --title-size: clamp(1.1rem, 4vw, 2rem);
+        --body-size: clamp(0.7rem, 1.2vw, 0.95rem);
+    }
+    .nav-dots, .keyboard-hint, .decorative { display: none; }
+}
+@media (max-height: 500px) {
+    :root {
+        --slide-padding: clamp(0.4rem, 2vw, 1rem);
+        --title-size: clamp(1rem, 3.5vw, 1.5rem);
+        --h2-size: clamp(0.9rem, 2.5vw, 1.25rem);
+        --body-size: clamp(0.65rem, 1vw, 0.85rem);
+    }
+}
+@media (max-width: 600px) {
+    :root { --title-size: clamp(1.25rem, 7vw, 2.5rem); }
+    .grid { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.2s !important;
+    }
+    html { scroll-behavior: auto; }
+}
+
+/* ===========================================
+   NEON CYBER GLOBAL STYLES
+   =========================================== */
+body {
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: var(--font-body);
+    font-weight: 400;
+}
+
+/* === PROGRESS BAR === */
+.progress-bar {
+    position: fixed;
+    top: 0; left: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--accent-cyan), var(--accent-magenta));
+    box-shadow: 0 0 10px var(--accent-glow);
+    z-index: 9999;
+    width: 0%;
+    transition: width 0.3s ease;
+}
+
+/* === NAVIGATION DOTS === */
+.nav-dots {
+    position: fixed;
+    right: clamp(0.8rem, 2vw, 1.5rem);
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    flex-direction: column;
+    gap: clamp(6px, 0.8vh, 10px);
+    z-index: 9998;
+}
+.nav-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    border: 1px solid rgba(0,255,204,0.3);
+    background: transparent;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    padding: 0;
+}
+.nav-dot.active {
+    background: var(--accent-cyan);
+    box-shadow: 0 0 8px var(--accent-glow);
+    transform: scale(1.3);
+}
+
+/* === SLIDE BACKGROUNDS === */
+.slide {
+    background: var(--bg-primary);
+}
+/* Grid pattern overlay for all slides */
+.slide::before {
+    content: '';
+    position: absolute; inset: 0;
+    background-image:
+        linear-gradient(rgba(0,255,204,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,255,204,0.03) 1px, transparent 1px);
+    background-size: 60px 60px;
+    pointer-events: none;
+    z-index: 0;
+}
+.slide-content { position: relative; z-index: 1; }
+
+/* === SECTION LABEL (top-left tag on content slides) === */
+.section-label {
+    font-family: var(--font-body);
+    font-size: var(--small-size);
+    color: var(--accent-cyan);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    margin-bottom: clamp(0.5rem, 1.5vw, 1.2rem);
+    display: flex;
+    align-items: center;
+    gap: clamp(0.3rem, 0.8vw, 0.6rem);
+}
+.section-label::before {
+    content: '';
+    width: clamp(16px, 3vw, 30px);
+    height: 1px;
+    background: var(--accent-cyan);
+    box-shadow: 0 0 6px var(--accent-glow);
+}
+
+/* === SLIDE TITLES === */
+.slide h2 {
+    font-family: var(--font-display);
+    font-size: var(--h2-size);
+    font-weight: 600;
+    line-height: 1.15;
+    margin-bottom: clamp(0.5rem, 1.5vw, 1.5rem);
+    color: var(--text-primary);
+}
+.slide h2 .accent {
+    color: var(--accent-cyan);
+}
+.slide h3 {
+    font-family: var(--font-display);
+    font-size: var(--h3-size);
+    font-weight: 500;
+    color: var(--text-secondary);
+    margin-bottom: var(--element-gap);
+}
+
+/* === BULLET POINTS === */
+.cyber-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: clamp(0.6rem, 1.5vh, 1.2rem);
+}
+.cyber-list li {
+    font-size: var(--body-size);
+    line-height: 1.5;
+    color: var(--text-primary);
+    padding-left: clamp(1rem, 2vw, 1.5rem);
+    position: relative;
+}
+.cyber-list li::before {
+    content: '▸';
+    position: absolute;
+    left: 0;
+    color: var(--accent-cyan);
+    font-weight: 700;
+}
+.cyber-list li strong {
+    color: var(--accent-cyan);
+    font-weight: 600;
+}
+.cyber-list li em {
+    color: var(--accent-magenta);
+    font-style: normal;
+    font-weight: 500;
+}
+
+/* === COMPARISON CARDS === */
+.compare-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: clamp(1rem, 2.5vw, 2rem);
+    margin-top: clamp(0.8rem, 2vw, 1.5rem);
+}
+.compare-card {
+    background: var(--bg-card);
+    border: 1px solid rgba(0,255,204,0.12);
+    border-radius: clamp(6px, 1vw, 12px);
+    padding: clamp(1rem, 2.5vw, 2rem);
+}
+.compare-card.highlight {
+    border-color: rgba(0,255,204,0.4);
+    box-shadow: 0 0 20px rgba(0,255,204,0.08);
+}
+.compare-card h4 {
+    font-family: var(--font-display);
+    font-size: clamp(0.7rem, 1.3vw, 1rem);
+    font-weight: 500;
+    color: var(--accent-cyan);
+    margin-bottom: clamp(0.3rem, 0.8vw, 0.6rem);
+    display: flex;
+    align-items: center;
+    gap: 0.4em;
+}
+.compare-card p, .compare-card li {
+    font-size: var(--small-size);
+    color: rgba(255,255,255,0.7);
+    line-height: 1.5;
+}
+
+/* === STAT HIGHLIGHT BOX === */
+.stat-box {
+    background: linear-gradient(135deg, rgba(0,255,204,0.08) 0%, rgba(255,0,170,0.05) 100%);
+    border: 1px solid rgba(0,255,204,0.2);
+    border-radius: clamp(6px, 1vw, 12px);
+    padding: clamp(0.6rem, 1.5vw, 1.2rem) clamp(1rem, 2vw, 2rem);
+    text-align: center;
+    margin: clamp(0.5rem, 1vw, 1rem) 0;
+}
+.stat-number {
+    font-family: var(--font-display);
+    font-size: clamp(1.8rem, 5vw, 3.5rem);
+    font-weight: 700;
+    background: linear-gradient(135deg, var(--accent-cyan), var(--accent-magenta));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    line-height: 1.2;
+}
+.stat-label {
+    font-size: var(--small-size);
+    color: var(--text-muted);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-top: 0.2em;
+}
+
+/* === FLOW DIAGRAM (CSS-only) === */
+.flow-row {
+    display: flex;
+    align-items: center;
+    gap: clamp(0.3rem, 1vw, 0.8rem);
+    flex-wrap: wrap;
+    margin: clamp(0.3rem, 0.8vw, 0.6rem) 0;
+}
+.flow-box {
+    background: var(--bg-card);
+    border: 1px solid rgba(0,255,204,0.2);
+    border-radius: 6px;
+    padding: clamp(0.3rem, 0.6vw, 0.5rem) clamp(0.5rem, 1.2vw, 1rem);
+    font-size: var(--small-size);
+    color: var(--text-primary);
+    white-space: nowrap;
+}
+.flow-box.neon {
+    border-color: var(--accent-cyan);
+    color: var(--accent-cyan);
+    box-shadow: 0 0 8px rgba(0,255,204,0.15);
+}
+.flow-arrow {
+    color: var(--accent-cyan);
+    font-size: clamp(0.8rem, 1.5vw, 1.2rem);
+}
+
+/* === CORNER DECORATIONS === */
+.corner { position: absolute; width: clamp(15px, 2vw, 25px); height: clamp(15px, 2vw, 25px); z-index: 2; }
+.corner-tl { top: var(--slide-padding); left: var(--slide-padding); border-top: 1px solid rgba(0,255,204,0.2); border-left: 1px solid rgba(0,255,204,0.2); }
+.corner-br { bottom: var(--slide-padding); right: var(--slide-padding); border-bottom: 1px solid rgba(0,255,204,0.2); border-right: 1px solid rgba(0,255,204,0.2); }
+
+/* === SLIDE NUMBER === */
+.slide-number {
+    position: absolute;
+    bottom: var(--slide-padding);
+    left: var(--slide-padding);
+    font-family: var(--font-display);
+    font-size: var(--small-size);
+    color: var(--text-muted);
+    letter-spacing: 0.1em;
+    z-index: 2;
+}
+
+/* ===========================================
+   ANIMATIONS
+   Triggered by .visible class (added by JS)
+   =========================================== */
+.reveal {
+    opacity: 0;
+    transform: translateY(25px);
+    transition:
+        opacity var(--duration-normal) var(--ease-out-expo),
+        transform var(--duration-normal) var(--ease-out-expo);
+}
+.slide.visible .reveal {
+    opacity: 1;
+    transform: translateY(0);
+}
+/* Stagger children */
+.reveal:nth-child(1) { transition-delay: 0.1s; }
+.reveal:nth-child(2) { transition-delay: 0.2s; }
+.reveal:nth-child(3) { transition-delay: 0.3s; }
+.reveal:nth-child(4) { transition-delay: 0.4s; }
+.reveal:nth-child(5) { transition-delay: 0.35s; }
+.reveal:nth-child(6) { transition-delay: 0.4s; }
+
+/* Scale-in variant */
+.reveal-scale {
+    opacity: 0;
+    transform: scale(0.92);
+    transition: opacity 0.6s var(--ease-out-expo), transform 0.6s var(--ease-out-expo);
+}
+.slide.visible .reveal-scale { opacity: 1; transform: scale(1); }
+
+/* Blur-in variant */
+.reveal-blur {
+    opacity: 0;
+    filter: blur(8px);
+    transition: opacity 0.8s var(--ease-out-expo), filter 0.8s var(--ease-out-expo);
+}
+.slide.visible .reveal-blur { opacity: 1; filter: blur(0); }
+
+/* Glow pulse */
+@keyframes glowPulse {
+    0%, 100% { box-shadow: 0 0 15px var(--accent-glow); }
+    50% { box-shadow: 0 0 30px var(--accent-glow), 0 0 60px rgba(0,255,204,0.1); }
+}
+
+/* ===========================================
+   TITLE SLIDE STYLES
+   =========================================== */
+.title-slide {
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    background:
+        radial-gradient(ellipse at 20% 80%, rgba(0,255,204,0.06) 0%, transparent 50%),
+        radial-gradient(ellipse at 80% 20%, rgba(255,0,170,0.04) 0%, transparent 50%),
+        var(--bg-primary);
+}
+.title-slide .slide-content {
+    align-items: center;
+    justify-content: center;
+    padding-top: var(--slide-padding);
+    max-width: min(90vw, 900px);
+    margin: 0 auto;
+}
+.title-tag {
+    display: inline-block;
+    font-size: var(--small-size);
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--accent-cyan);
+    border: 1px solid rgba(0,255,204,0.3);
+    padding: clamp(0.2rem, 0.5vw, 0.4rem) clamp(0.6rem, 1.5vw, 1.2rem);
+    border-radius: 100px;
+    margin-bottom: clamp(0.8rem, 2vw, 1.5rem);
+}
+.title-slide h1 {
+    font-family: var(--font-display);
+    font-size: clamp(2rem, 6vw, 5rem);
+    font-weight: 700;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    background: linear-gradient(135deg, #ffffff 40%, var(--accent-cyan) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+.title-subtitle {
+    font-size: var(--subtitle-size);
+    color: var(--text-secondary);
+    margin-top: clamp(0.4rem, 1vw, 0.8rem);
+    max-width: 45ch;
+}
+.title-glow-line {
+    width: clamp(40px, 8vw, 80px);
+    height: 2px;
+    background: var(--accent-cyan);
+    box-shadow: 0 0 10px var(--accent-glow), 0 0 30px var(--accent-glow);
+    margin: clamp(0.8rem, 1.5vw, 1.2rem) auto;
+}
+.title-author {
+    font-size: var(--small-size);
+    color: var(--text-muted);
+    letter-spacing: 0.12em;
+}
+/* Pulsing rings behind title */
+.title-ring {
+    position: absolute;
+    border: 1px solid rgba(0,255,204,0.08);
+    border-radius: 50%;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    animation: ringPulse 5s ease-in-out infinite;
+}
+.title-ring:nth-child(1) { width: clamp(200px, 35vw, 450px); height: clamp(200px, 35vw, 450px); }
+.title-ring:nth-child(2) { width: clamp(300px, 50vw, 600px); height: clamp(300px, 50vw, 600px); animation-delay: -2s; border-color: rgba(255,0,170,0.06); }
+.title-ring:nth-child(3) { width: clamp(400px, 65vw, 800px); height: clamp(400px, 65vw, 800px); animation-delay: -3.5s; }
+@keyframes ringPulse {
+    0%, 100% { opacity: 0.3; transform: translate(-50%, -50%) scale(1); }
+    50% { opacity: 0.6; transform: translate(-50%, -50%) scale(1.04); }
+}
+
+/* ===========================================
+   CLOSING SLIDE
+   =========================================== */
+.closing-slide {
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    background:
+        radial-gradient(ellipse at 50% 50%, rgba(0,255,204,0.08) 0%, transparent 60%),
+        var(--bg-primary);
+}
+.closing-slide .slide-content {
+    align-items: center;
+    justify-content: center;
+    padding-top: var(--slide-padding);
+}
+.closing-slide h2 {
+    font-size: var(--title-size);
+    background: linear-gradient(135deg, #ffffff 30%, var(--accent-cyan) 70%, var(--accent-magenta) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+/* ===========================================
+   INLINE EDITING (Opt-In)
+   =========================================== */
+.edit-hotzone {
+    position: fixed;
+    top: 0; left: 0;
+    width: 80px; height: 80px;
+    z-index: 10000;
+    cursor: pointer;
+}
+.edit-toggle {
+    position: fixed;
+    top: clamp(0.5rem, 1.5vw, 1rem);
+    left: clamp(0.5rem, 1.5vw, 1rem);
+    background: rgba(10, 15, 28, 0.9);
+    border: 1px solid rgba(0,255,204,0.3);
+    color: var(--accent-cyan);
+    font-size: clamp(0.9rem, 1.5vw, 1.2rem);
+    padding: clamp(0.3rem, 0.6vw, 0.5rem) clamp(0.5rem, 1vw, 0.8rem);
+    border-radius: 8px;
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+    z-index: 10001;
+}
+.edit-toggle.show, .edit-toggle.active {
+    opacity: 1;
+    pointer-events: auto;
+}
+.edit-toggle.active {
+    background: var(--accent-cyan);
+    color: var(--bg-primary);
+}
+.edit-banner {
+    position: fixed;
+    top: 0; left: 50%;
+    transform: translateX(-50%) translateY(-100%);
+    background: var(--accent-cyan);
+    color: var(--bg-primary);
+    font-family: var(--font-body);
+    font-size: var(--small-size);
+    font-weight: 600;
+    padding: clamp(0.2rem, 0.4vw, 0.3rem) clamp(0.8rem, 2vw, 1.5rem);
+    border-radius: 0 0 8px 8px;
+    z-index: 10001;
+    transition: transform 0.3s ease;
+    letter-spacing: 0.1em;
+}
+.edit-banner.active {
+    transform: translateX(-50%) translateY(0);
+}
+body.edit-active [contenteditable] {
+    outline: 1px dashed rgba(0,255,204,0.4);
+    outline-offset: 2px;
+    cursor: text;
+}
+body.edit-active [contenteditable]:focus {
+    outline-color: var(--accent-cyan);
+    background: rgba(0,255,204,0.03);
+}
+
+/* ===========================================
+   PARTICLE CANVAS
+   =========================================== */
+#particleCanvas {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+}
+</style>
+</head>
+<body>
+
+<!-- === PARTICLE BACKGROUND CANVAS === -->
+<canvas id="particleCanvas"></canvas>
+
+<!-- === PROGRESS BAR === -->
+<div class="progress-bar" id="progressBar"></div>
+
+<!-- === NAVIGATION DOTS === -->
+<nav class="nav-dots" id="navDots" aria-label="Slide navigation"></nav>
+
+<!-- === INLINE EDITING UI === -->
+<div class="edit-hotzone" id="editHotzone"></div>
+<button class="edit-toggle" id="editToggle" title="Edit mode (E)">✏️</button>
+<div class="edit-banner" id="editBanner">EDIT MODE — Click text to edit · Ctrl+S to save</div>
+
+
+<!-- ============================================================
+     SLIDE 1: COVER / TITLE
+     ============================================================ -->
+<section class="slide title-slide">
+    <div class="title-ring"></div>
+    <div class="title-ring"></div>
+    <div class="title-ring"></div>
+    <div class="corner corner-tl"></div>
+    <div class="corner corner-br"></div>
+    <div class="slide-content">
+        <span class="title-tag reveal">Spiking Neural Networks</span>
+        <h1 class="reveal">Spiking Manifesto</h1>
+        <p class="title-subtitle reveal">告别矩阵乘法，走向万倍能效的AI</p>
+        <div class="title-glow-line reveal"></div>
+        <p class="title-author reveal">Eugene Izhikevich (SpikeCore) · 汇报人：屠凯诚</p>
+    </div>
+</section>
+
+
+<!-- ============================================================
+     SLIDE 2: AI的"功耗墙" —— 人脑 vs 现代AI
+     ============================================================ -->
+<section class="slide">
+    <div class="corner corner-tl"></div>
+    <div class="corner corner-br"></div>
+    <div class="slide-number">02 / 13</div>
+    <div class="slide-content">
+        <div class="section-label reveal">Part 1 · 行业背景</div>
+        <h2 class="reveal">AI的<span class="accent">"功耗墙"</span>：算力与能耗的鸿沟</h2>
+        <div class="compare-row reveal-scale" style="transition-delay:0.3s">
+            <div class="compare-card">
+                <h4>🧠 人脑</h4>
+                <ul class="cyber-list" style="padding-left:0">
+                    <li>10<sup>15</sup> 个突触连接</li>
+                    <li>总功耗仅 <strong>20 瓦</strong></li>
+                    <li>若等比缩小到Llama 3规模，仅需 <em>2 毫瓦</em>（一节AAA电池运行一个月）</li>
+                </ul>
+            </div>
+            <div class="compare-card highlight">
+                <h4>🤖 Llama 3</h4>
+                <ul class="cyber-list" style="padding-left:0">
+                    <li>参数量仅为脑的万分之一</li>
+                    <li>运行功耗 <strong>数十瓦</strong>（GPU集群）</li>
+                    <li>能效差距 <em>>10,000×</em></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</section>
+
+
+<!-- ============================================================
+     SLIDE 3: ANN/Transformer的瓶颈
+     ============================================================ -->
+<section class="slide">
+    <div class="corner corner-tl"></div>
+    <div class="corner corner-br"></div>
+    <div class="slide-number">03 / 13</div>
+    <div class="slide-content">
+        <div class="section-label reveal">Part 1 · ANN瓶颈</div>
+        <h2 class="reveal">当前主流AI的<span class="accent">两堵高墙</span></h2>
+        <div class="compare-row" style="margin-top:clamp(0.8rem,2vw,1.5rem)">
+            <div class="compare-card reveal-scale" style="transition-delay:0.2s">
+                <h4>⚡ 高计算需求</h4>
+                <p>神经元输出连续激活值，高度依赖GPU进行海量<strong style="color:var(--accent-cyan)">矩阵乘法（MatMul）</strong>运算。</p>
+            </div>
+            <div class="compare-card highlight reveal-scale" style="transition-delay:0.35s">
+                <h4>🧱 访存墙（Memory Wall）</h4>
+                <p>每次前向传播都需加载<strong style="color:var(--accent-magenta)">所有权重矩阵</strong>，内存带宽需求极高，成为性能瓶颈。</p>
+            </div>
+        </div>
+        <div class="stat-box reveal" style="transition-delay:0.3s">
+            <div style="font-size:var(--body-size);color:var(--text-secondary)">核心矛盾</div>
+            <div style="font-size:clamp(0.8rem,1.3vw,1rem);color:rgba(255,255,255,0.65);margin-top:0.3em">计算量↑ · 内存带宽↑ · 能耗↑ · 而生物神经网络仅需极低功耗</div>
+        </div>
+    </div>
+</section>
+
+
+<!-- ============================================================
+     SLIDE 4: 核心问题 —— 为什么现有SNN不够强？
+     ============================================================ -->
+<section class="slide">
+    <div class="corner corner-tl"></div>
+    <div class="corner corner-br"></div>
+    <div class="slide-number">04 / 13</div>
+    <div class="slide-content">
+        <div class="section-label reveal">Part 1 · 核心问题</div>
+        <h2 class="reveal">为什么现有SNN<span class="accent">不够强</span>？</h2>
+        <ul class="cyber-list reveal" style="transition-delay:0.25s">
+            <li><strong>错失的编码潜力：</strong>现有SNN大多只利用脉冲的"稀疏性"（有无脉冲），或将脉冲视为连续激活的量化</li>
+            <li><strong>ANN编码：</strong>状态视为向量，容量随维度 n <em>线性增长（eⁿ）</em></li>
+            <li><strong>真实脉冲网络：</strong>通过脉冲的<strong>相对时间顺序（Polychronization）</strong>编码，容量为 <em>n!（阶乘级爆炸）</em></li>
+        </ul>
+        <div class="stat-box reveal" style="transition-delay:0.3s">
+            <div class="stat-number">eⁿ → n!</div>
+            <div class="stat-label">编码容量提升：线性 → 阶乘级</div>
+        </div>
+    </div>
+</section>
+
+
+<!-- ============================================================
+     SLIDE 5: 创新点一 —— 延迟向量
+     ============================================================ -->
+<section class="slide">
+    <div class="corner corner-tl"></div>
+    <div class="corner corner-br"></div>
+    <div class="slide-number">05 / 13</div>
+    <div class="slide-content">
+        <div class="section-label reveal">Part 2 · 创新点一</div>
+        <h2 class="reveal">重构神经元表达：<span class="accent">延迟向量</span></h2>
+        <ul class="cyber-list reveal" style="transition-delay:0.2s">
+            <li><strong>抛弃膜电位</strong>：不再模拟个体神经元的复杂电压变化</li>
+            <li><strong>拥抱时间延迟</strong>：将网络状态定义为<em>延迟向量（Latency Vectors）</em>，即神经元发放脉冲的相对时间</li>
+        </ul>
+        <div class="compare-row reveal" style="transition-delay:0.4s">
+            <div class="compare-card">
+                <h4>📐 ANN 计算</h4>
+                <div class="flow-row">
+                    <span class="flow-box">向量</span>
+                    <span class="flow-arrow">×</span>
+                    <span class="flow-box">矩阵</span>
+                    <span class="flow-arrow">→</span>
+                    <span class="flow-box neon">新向量</span>
+                </div>
+                <p style="margin-top:0.4em;font-size:var(--small-size);color:var(--text-muted)">关注正交性、相关性</p>
+            </div>
+            <div class="compare-card highlight">
+                <h4>⚡ SNN 计算（本文）</h4>
+                <div class="flow-row">
+                    <span class="flow-box neon">脉冲模式</span>
+                    <span class="flow-arrow">→</span>
+                    <span class="flow-box neon">脉冲模式</span>
+                </div>
+                <p style="margin-top:0.4em;font-size:var(--small-size);color:var(--text-muted)">直接映射，无需矩阵乘法</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+
+<!-- ============================================================
+     SLIDE 6: 创新点二（核心）—— LUT 机制
+     ============================================================ -->
+<section class="slide">
+    <div class="corner corner-tl"></div>
+    <div class="corner corner-br"></div>
+    <div class="slide-number">06 / 13</div>
+    <div class="slide-content">
+        <div class="section-label reveal">Part 2 · 创新点二（核心）</div>
+        <h2 class="reveal">用<span class="accent">"查表法（LUT）"</span>替代矩阵乘法</h2>
+        <div class="reveal" style="transition-delay:0.2s;background:linear-gradient(135deg,rgba(0,255,204,0.06) 0%,rgba(255,0,170,0.04) 100%);border:1px solid rgba(0,255,204,0.18);border-radius:clamp(8px,1.2vw,14px);padding:clamp(0.8rem,2vw,1.5rem);box-shadow:0 0 30px rgba(0,255,204,0.06),inset 0 0 40px rgba(0,255,204,0.03)">
+            <div class="flow-row" style="justify-content:center;flex-wrap:nowrap;overflow-x:auto">
+                <span class="flow-box">选取锚点对</span>
+                <span class="flow-arrow">→</span>
+                <span class="flow-box" style="border-color:rgba(0,255,204,0.35)">比较脉冲先后<br/><span style="font-size:0.85em;color:var(--accent-cyan)">x₁ &gt; x₂ → 1</span></span>
+                <span class="flow-arrow">→</span>
+                <span class="flow-box" style="border-color:var(--accent-magenta);color:var(--accent-magenta);box-shadow:0 0 12px rgba(255,0,170,0.2)">拼接二进制索引</span>
+                <span class="flow-arrow" style="font-size:clamp(1rem,2vw,1.5rem)">⟹</span>
+                <span class="flow-box neon" style="font-weight:700;font-size:clamp(0.8rem,1.4vw,1.1rem);box-shadow:0 0 15px rgba(0,255,204,0.3),0 0 30px rgba(0,255,204,0.1)">查LUT取权重</span>
+            </div>
+        </div>
+        <ul class="cyber-list reveal" style="transition-delay:0.35s">
+            <li>随机选择一对神经元作为<strong>"锚点（Anchor）"</strong>，比较脉冲先后顺序</li>
+            <li>多个比较结果拼接成<em>二进制索引（Index）</em></li>
+            <li>用索引直接在<strong>查找表（LUT）</strong>中提取对应权重向量并相加</li>
+        </ul>
+    </div>
+</section>
+
+
+<!-- ============================================================
+     SLIDE 7: LUT 的意义
+     ============================================================ -->
+<section class="slide">
+    <div class="corner corner-tl"></div>
+    <div class="corner corner-br"></div>
+    <div class="slide-number">07 / 13</div>
+    <div class="slide-content">
+        <div class="section-label reveal">Part 2 · LUT 意义</div>
+        <h2 class="reveal"><span class="accent">彻底消灭</span>前向传播中的矩阵乘法</h2>
+        <ul class="cyber-list reveal" style="transition-delay:0.2s">
+            <li><strong>极低计算需求：</strong>无浮点乘加，仅需整数比较与表查询</li>
+            <li><strong>极低内存带宽：</strong>每次只需读取 LUT 中的一行，而非加载整个权重矩阵</li>
+            <li><strong>本质：</strong>一种<em>局部敏感哈希（LSH）</em>的高效实现</li>
+        </ul>
+        <div class="stat-box reveal" style="transition-delay:0.3s">
+            <div class="stat-number">MatMul → LUT</div>
+            <div class="stat-label">大自然的高效实现方式就是查表</div>
+        </div>
+    </div>
+</section>
+
+
+<!-- ============================================================
+     SLIDE 8: 创新点三 —— Surrogate Gradient
+     ============================================================ -->
+<section class="slide">
+    <div class="corner corner-tl"></div>
+    <div class="corner corner-br"></div>
+    <div class="slide-number">08 / 13</div>
+    <div class="slide-content">
+        <div class="section-label reveal">Part 2 · 创新点三</div>
+        <h2 class="reveal">让查表法支持<span class="accent">反向传播</span></h2>
+        <ul class="cyber-list reveal" style="transition-delay:0.2s">
+            <li><strong>挑战：</strong>比较大小和哈希拼接是<em>不可导的</em>，无法直接用梯度下降训练</li>
+            <li><strong>解决：替代梯度（Surrogate Gradient）</strong>——寻找时间差最小的神经元对（最易翻转顺序的一对）</li>
+            <li>利用<strong>"误差对齐（Error Alignment）"</strong>计算替代梯度 (Surrogate Gradient) 并更新LUT向量</li>
+        </ul>
+        <div class="compare-row reveal" style="transition-delay:0.3s">
+            <div class="compare-card">
+                <h4>🔧 架构通用性</h4>
+                <p>利用LUT逻辑成功复刻了 <strong style="color:var(--accent-cyan)">MLP</strong>、<strong style="color:var(--accent-cyan)">RNN</strong>，以及完全移除 Softmax 和 MatMul 的 <strong style="color:var(--accent-magenta)">SNN Transformer</strong></p>
+            </div>
+            <div class="compare-card highlight">
+                <h4>🎯 核心价值</h4>
+                <p>证明了 LUT 同样支持<strong style="color:var(--accent-cyan)">梯度下降训练</strong>，不牺牲可学习性</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+
+<!-- ============================================================
+     SLIDE 9: 实验 —— Spiking RNN
+     ============================================================ -->
+<section class="slide">
+    <div class="corner corner-tl"></div>
+    <div class="corner corner-br"></div>
+    <div class="slide-number">09 / 13</div>
+    <div class="slide-content">
+        <div class="section-label reveal">Part 3 · 实验验证</div>
+        <h2 class="reveal">小试牛刀：<span class="accent">Spiking RNN</span></h2>
+        <ul class="cyber-list reveal" style="transition-delay:0.2s">
+            <li><strong>任务：</strong>32字符片段的下一个字符预测（语言模型基础测试）</li>
+            <li><strong>公平对比：</strong>未使用Dropout、Adam等现代训练技巧（纯裸跑）</li>
+        </ul>
+        <div class="compare-row reveal" style="transition-delay:0.35s">
+            <div class="compare-card highlight">
+                <h4>📊 Spiking RNN 结果</h4>
+                <ul class="cyber-list" style="padding-left:0">
+                    <li>仅 <strong>5M</strong> 参数</li>
+                    <li>达到 <strong>1.39 BPC</strong></li>
+                    <li>比肩/超越 Transformer 前最强 LSTM</li>
+                </ul>
+            </div>
+            <div class="compare-card">
+                <h4>💾 内存带宽</h4>
+                <p style="font-size:var(--body-size)">每次生成新Token只需<strong style="color:var(--accent-cyan)">几KB</strong>的数据读取</p>
+                <p style="font-size:var(--small-size);color:var(--text-muted);margin-top:0.3em">传统模型需要加载全部权重</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+
+<!-- ============================================================
+     SLIDE 10: SNN Transformer vs ANN Transformer
+     ============================================================ -->
+<section class="slide">
+    <div class="corner corner-tl"></div>
+    <div class="corner corner-br"></div>
+    <div class="slide-number">10 / 13</div>
+    <div class="slide-content">
+        <div class="section-label reveal">Part 3 · 降维打击</div>
+        <h2 class="reveal">SNN Transformer <span class="accent">vs</span> ANN Transformer</h2>
+        <div class="compare-row reveal-scale" style="transition-delay:0.2s">
+            <div class="compare-card highlight" style="text-align:center;padding:clamp(1.2rem,3vw,2.5rem)">
+                <div class="stat-number" style="font-size:clamp(2rem,5vw,4rem)">~50×</div>
+                <div class="stat-label" style="font-size:clamp(0.75rem,1.3vw,1.1rem)">收敛速度更快</div>
+                <p style="margin-top:0.3em;font-size:var(--small-size);color:rgba(255,255,255,0.35)">达到相同 Perplexity</p>
+            </div>
+            <div class="compare-card highlight" style="text-align:center;padding:clamp(1.2rem,3vw,2.5rem)">
+                <div class="stat-number" style="font-size:clamp(2rem,5vw,4rem)">~10,000×</div>
+                <div class="stat-label" style="font-size:clamp(0.75rem,1.3vw,1.1rem)">计算资源节省</div>
+                <p style="margin-top:0.3em;font-size:var(--small-size);color:rgba(255,255,255,0.35)">GigaFLOPs 断崖下降</p>
+            </div>
+        </div>
+        <div class="stat-box reveal" style="transition-delay:0.3s">
+            <div style="font-size:clamp(0.8rem,1.3vw,1.1rem);color:var(--text-secondary);font-weight:500">内存带宽对比（每Token访存量）</div>
+            <div style="display:flex;justify-content:center;align-items:center;gap:clamp(1.5rem,4vw,4rem);margin-top:0.6em;flex-wrap:wrap">
+                <div style="text-align:center"><span style="font-size:clamp(1.2rem,2.5vw,2rem);color:rgba(255,255,255,0.3);text-decoration:line-through;text-decoration-color:rgba(255,0,170,0.5)">1.04M</span><br/><span style="font-size:var(--small-size);color:rgba(255,255,255,0.25)">ANN</span></div>
+                <div style="font-size:clamp(1.2rem,2.5vw,2rem);color:var(--accent-cyan)">⟹</div>
+                <div style="text-align:center"><span class="stat-number" style="font-size:clamp(1.5rem,3.5vw,2.8rem)">~120</span><br/><span style="font-size:var(--small-size);color:var(--accent-cyan)">SNN (LUT + V-index)</span></div>
+            </div>
+        </div>
+    </div>
+</section>
+
+
+<!-- ============================================================
+     SLIDE 11: 总结
+     ============================================================ -->
+<section class="slide">
+    <div class="corner corner-tl"></div>
+    <div class="corner corner-br"></div>
+    <div class="slide-number">11 / 13</div>
+    <div class="slide-content">
+        <div class="section-label reveal">Part 4 · 总结</div>
+        <h2 class="reveal">三个<span class="accent">范式级</span>贡献</h2>
+        <ul class="cyber-list reveal" style="transition-delay:0.2s">
+            <li><strong>范式转换：</strong>将脉冲网络优势从简单的"激活稀疏性"升级到<em>"表征容量的阶乘爆炸"</em></li>
+            <li><strong>重新定义计算：</strong>证明<em>"查表法（LUT）"</em>可完全取代统治AI多年的"矩阵乘法（MatMul）"，且同样支持梯度下降训练</li>
+            <li><strong>高度兼容：</strong>保留现代深度学习架构（如 Transformer）宏观拓扑，底层指令集从 MatMul 到 LUT 无缝替换</li>
+        </ul>
+        <div class="flow-row reveal" style="transition-delay:0.3s;justify-content:center;margin-top:clamp(0.5rem,1.5vw,1rem)">
+            <span class="flow-box">稀疏激活</span>
+            <span class="flow-arrow">→</span>
+            <span class="flow-box neon">阶乘编码</span>
+            <span class="flow-arrow">→</span>
+            <span class="flow-box neon">LUT 替代 MatMul</span>
+            <span class="flow-arrow">→</span>
+            <span class="flow-box neon">Transformer 兼容</span>
+        </div>
+    </div>
+</section>
+
+
+<!-- ============================================================
+     SLIDE 12: 个人启发与局限性
+     ============================================================ -->
+<section class="slide">
+    <div class="corner corner-tl"></div>
+    <div class="corner corner-br"></div>
+    <div class="slide-number">12 / 13</div>
+    <div class="slide-content">
+        <div class="section-label reveal">Part 4 · 思考与展望</div>
+        <h2 class="reveal">个人启发与<span class="accent">局限性</span></h2>
+        <div class="compare-row" style="margin-top:clamp(0.5rem,1.5vw,1rem)">
+            <div class="compare-card highlight reveal-scale" style="transition-delay:0.2s">
+                <h4>💡 启发</h4>
+                <p>为打破"内存墙"提供颠覆性新路径。未来AI芯片可能不再是GPU，而是由<strong style="color:var(--accent-cyan)">海量SRAM组成的超级查表机</strong>。</p>
+            </div>
+            <div class="compare-card reveal-scale" style="transition-delay:0.35s">
+                <h4>⚠️ 局限性</h4>
+                <ul class="cyber-list" style="padding-left:0">
+                    <li><strong>硬件鸿沟：</strong>现有GPU为MatMul优化，LUT的条件分支和随机访存在GPU上可能受限</li>
+                    <li><strong>规模验证：</strong>实验停留在小规模，千亿参数下LUT表容量和哈希冲突未验证</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</section>
+
+
+<!-- ============================================================
+     SLIDE 13: CLOSING / THANK YOU
+     ============================================================ -->
+<section class="slide closing-slide">
+    <div class="title-ring"></div>
+    <div class="title-ring"></div>
+    <div class="corner corner-tl"></div>
+    <div class="corner corner-br"></div>
+    <div class="slide-content">
+        <h2 class="reveal">Thank You</h2>
+        <p class="title-subtitle reveal" style="transition-delay:0.2s">谢谢聆听 · 欢迎讨论</p>
+        <div class="title-glow-line reveal" style="transition-delay:0.35s"></div>
+        <p class="title-author reveal" style="transition-delay:0.3s">屠凯诚 · Spiking Manifesto</p>
+    </div>
+</section>
+
+
+<script>
+/* ===========================================
+   SLIDE PRESENTATION CONTROLLER
+   Full keyboard, touch, wheel, dot navigation
+   =========================================== */
+class SlidePresentation {
+    constructor() {
+        this.slides = document.querySelectorAll('.slide');
+        this.currentSlide = 0;
+        this.isScrolling = false;
+        this.scrollCooldown = 800;
+
+        this.setupIntersectionObserver();
+        this.setupKeyboardNav();
+        this.setupTouchNav();
+        this.setupWheelNav();
+        this.setupProgressBar();
+        this.setupNavDots();
+
+        // Activate first slide
+        this.slides[0].classList.add('visible');
+    }
+
+    /* --- Intersection Observer: triggers .visible --- */
+    setupIntersectionObserver() {
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('visible');
+                    // Update current slide index
+                    const idx = Array.from(this.slides).indexOf(entry.target);
+                    if (idx !== -1) {
+                        this.currentSlide = idx;
+                        this.updateProgressBar();
+                        this.updateNavDots();
+                    }
+                }
+            });
+        }, { threshold: 0.5 });
+
+        this.slides.forEach(slide => observer.observe(slide));
+    }
+
+    /* --- Keyboard Navigation --- */
+    setupKeyboardNav() {
+        document.addEventListener('keydown', (e) => {
+            // Skip if editing
+            if (e.target.getAttribute('contenteditable')) return;
+
+            switch(e.key) {
+                case 'ArrowDown':
+                case 'ArrowRight':
+                case ' ':
+                case 'PageDown':
+                    e.preventDefault();
+                    this.goToSlide(this.currentSlide + 1);
+                    break;
+                case 'ArrowUp':
+                case 'ArrowLeft':
+                case 'PageUp':
+                    e.preventDefault();
+                    this.goToSlide(this.currentSlide - 1);
+                    break;
+                case 'Home':
+                    e.preventDefault();
+                    this.goToSlide(0);
+                    break;
+                case 'End':
+                    e.preventDefault();
+                    this.goToSlide(this.slides.length - 1);
+                    break;
+            }
+        });
+    }
+
+    /* --- Touch / Swipe Navigation --- */
+    setupTouchNav() {
+        let touchStartY = 0;
+        document.addEventListener('touchstart', (e) => {
+            touchStartY = e.touches[0].clientY;
+        }, { passive: true });
+        document.addEventListener('touchend', (e) => {
+            const diff = touchStartY - e.changedTouches[0].clientY;
+            if (Math.abs(diff) > 50) {
+                this.goToSlide(this.currentSlide + (diff > 0 ? 1 : -1));
+            }
+        }, { passive: true });
+    }
+
+    /* --- Mouse Wheel Navigation --- */
+    setupWheelNav() {
+        document.addEventListener('wheel', (e) => {
+            if (this.isScrolling) return;
+            if (Math.abs(e.deltaY) < 30) return;
+            this.isScrolling = true;
+            this.goToSlide(this.currentSlide + (e.deltaY > 0 ? 1 : -1));
+            setTimeout(() => { this.isScrolling = false; }, this.scrollCooldown);
+        }, { passive: true });
+    }
+
+    /* --- Navigate to slide --- */
+    goToSlide(index) {
+        if (index < 0 || index >= this.slides.length) return;
+        this.currentSlide = index;
+        this.slides[index].scrollIntoView({ behavior: 'smooth' });
+    }
+
+    /* --- Progress Bar --- */
+    setupProgressBar() {
+        this.progressBar = document.getElementById('progressBar');
+        this.updateProgressBar();
+    }
+    updateProgressBar() {
+        const pct = ((this.currentSlide + 1) / this.slides.length) * 100;
+        if (this.progressBar) this.progressBar.style.width = pct + '%';
+    }
+
+    /* --- Navigation Dots --- */
+    setupNavDots() {
+        this.navDotsContainer = document.getElementById('navDots');
+        // Clear existing dots (critical for export/re-open)
+        this.navDotsContainer.innerHTML = '';
+        this.slides.forEach((_, i) => {
+            const dot = document.createElement('button');
+            dot.className = 'nav-dot' + (i === 0 ? ' active' : '');
+            dot.setAttribute('aria-label', `Go to slide ${i + 1}`);
+            dot.addEventListener('click', () => this.goToSlide(i));
+            this.navDotsContainer.appendChild(dot);
+        });
+    }
+    updateNavDots() {
+        const dots = this.navDotsContainer.querySelectorAll('.nav-dot');
+        dots.forEach((dot, i) => {
+            dot.classList.toggle('active', i === this.currentSlide);
+        });
+    }
+}
+
+/* ===========================================
+   PARTICLE SYSTEM (Neon Cyber aesthetic)
+   Lightweight dot-based particles
+   =========================================== */
+class ParticleSystem {
+    constructor(canvas) {
+        this.canvas = canvas;
+        this.ctx = canvas.getContext('2d');
+        this.particles = [];
+        this.resize();
+        window.addEventListener('resize', () => this.resize());
+        this.init();
+        this.animate();
+    }
+    resize() {
+        this.canvas.width = window.innerWidth;
+        this.canvas.height = window.innerHeight;
+    }
+    init() {
+        const count = Math.min(50, Math.floor(window.innerWidth / 25));
+        for (let i = 0; i < count; i++) {
+            this.particles.push({
+                x: Math.random() * this.canvas.width,
+                y: Math.random() * this.canvas.height,
+                r: Math.random() * 1.5 + 0.5,
+                vx: (Math.random() - 0.5) * 0.3,
+                vy: (Math.random() - 0.5) * 0.3,
+                alpha: Math.random() * 0.3 + 0.1,
+                color: Math.random() > 0.7 ? 'rgba(255,0,170,' : 'rgba(0,255,204,'
+            });
+        }
+    }
+    animate() {
+        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        for (const p of this.particles) {
+            p.x += p.vx;
+            p.y += p.vy;
+            if (p.x < 0) p.x = this.canvas.width;
+            if (p.x > this.canvas.width) p.x = 0;
+            if (p.y < 0) p.y = this.canvas.height;
+            if (p.y > this.canvas.height) p.y = 0;
+            this.ctx.beginPath();
+            this.ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+            this.ctx.fillStyle = p.color + p.alpha + ')';
+            this.ctx.fill();
+        }
+        requestAnimationFrame(() => this.animate());
+    }
+}
+
+/* ===========================================
+   INLINE EDITOR
+   Edit text in-browser, Ctrl+S to export
+   =========================================== */
+class InlineEditor {
+    constructor() {
+        this.isActive = false;
+        this.storageKey = 'spiking-manifesto-edits';
+        this.loadEdits();
+    }
+
+    toggleEditMode() {
+        this.isActive = !this.isActive;
+        const toggle = document.getElementById('editToggle');
+        const banner = document.getElementById('editBanner');
+
+        if (this.isActive) {
+            document.body.classList.add('edit-active');
+            toggle.classList.add('active');
+            toggle.textContent = '✅';
+            banner.classList.add('active');
+
+            // Make text elements editable
+            document.querySelectorAll('h1, h2, h3, p, li, span:not(.nav-dot):not(.flow-arrow)').forEach(el => {
+                if (!el.closest('.nav-dots') && !el.closest('.progress-bar') && !el.closest('.edit-banner') && !el.closest('button')) {
+                    el.setAttribute('contenteditable', 'true');
+                }
+            });
+        } else {
+            document.body.classList.remove('edit-active');
+            toggle.classList.remove('active');
+            toggle.textContent = '✏️';
+            banner.classList.remove('active');
+
+            document.querySelectorAll('[contenteditable]').forEach(el => {
+                el.removeAttribute('contenteditable');
+            });
+            this.saveEdits();
+        }
+    }
+
+    saveEdits() {
+        try {
+            const data = {};
+            document.querySelectorAll('.slide').forEach((slide, i) => {
+                data['slide-' + i] = slide.innerHTML;
+            });
+            localStorage.setItem(this.storageKey, JSON.stringify(data));
+        } catch (e) { /* localStorage may be unavailable */ }
+    }
+
+    loadEdits() {
+        try {
+            const data = JSON.parse(localStorage.getItem(this.storageKey));
+            if (!data) return;
+            document.querySelectorAll('.slide').forEach((slide, i) => {
+                if (data['slide-' + i]) {
+                    slide.innerHTML = data['slide-' + i];
+                }
+            });
+        } catch (e) { /* skip if no saved data */ }
+    }
+
+    exportFile() {
+        // Strip edit state before capturing HTML
+        const editableEls = Array.from(document.querySelectorAll('[contenteditable]'));
+        editableEls.forEach(el => el.removeAttribute('contenteditable'));
+        document.body.classList.remove('edit-active');
+
+        const editToggle = document.getElementById('editToggle');
+        const editBanner = document.querySelector('.edit-banner');
+        editToggle?.classList.remove('active', 'show');
+        editBanner?.classList.remove('active', 'show');
+
+        const html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+
+        // Restore edit state
+        if (this.isActive) {
+            document.body.classList.add('edit-active');
+            editableEls.forEach(el => el.setAttribute('contenteditable', 'true'));
+            editToggle?.classList.add('active');
+            editBanner?.classList.add('active');
+        }
+
+        const blob = new Blob([html], { type: 'text/html' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'spiking-manifesto.html';
+        a.click();
+        URL.revokeObjectURL(a.href);
+    }
+}
+
+/* ===========================================
+   INITIALIZATION
+   =========================================== */
+const presentation = new SlidePresentation();
+const particles = new ParticleSystem(document.getElementById('particleCanvas'));
+const editor = new InlineEditor();
+
+// --- Inline editing controls ---
+// 1. Toggle button click
+document.getElementById('editToggle').addEventListener('click', () => {
+    editor.toggleEditMode();
+});
+
+// 2. Hotzone hover with 400ms grace period
+const hotzone = document.getElementById('editHotzone');
+const editToggle = document.getElementById('editToggle');
+let hideTimeout = null;
+
+hotzone.addEventListener('mouseenter', () => {
+    clearTimeout(hideTimeout);
+    editToggle.classList.add('show');
+});
+hotzone.addEventListener('mouseleave', () => {
+    hideTimeout = setTimeout(() => {
+        if (!editor.isActive) editToggle.classList.remove('show');
+    }, 400);
+});
+editToggle.addEventListener('mouseenter', () => {
+    clearTimeout(hideTimeout);
+});
+editToggle.addEventListener('mouseleave', () => {
+    hideTimeout = setTimeout(() => {
+        if (!editor.isActive) editToggle.classList.remove('show');
+    }, 400);
+});
+
+// 3. Hotzone direct click
+hotzone.addEventListener('click', () => {
+    editor.toggleEditMode();
+});
+
+// 4. Keyboard shortcut (E key, skip when editing)
+document.addEventListener('keydown', (e) => {
+    if ((e.key === 'e' || e.key === 'E') && !e.target.getAttribute('contenteditable')) {
+        editor.toggleEditMode();
+    }
+});
+
+// 5. Ctrl+S to export
+document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+        e.preventDefault();
+        if (editor.isActive) {
+            editor.saveEdits();
+            editor.exportFile();
+        }
+    }
+});
+</script>
+
+</body>
+</html>
